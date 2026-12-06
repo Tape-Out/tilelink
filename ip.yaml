@@ -1,12 +1,12 @@
 name: tilelink
 version: 0.1.0
-spec: '0.1'
+spec: '0.3'
 kind: library
 lang: bsv
 identity:
   slug: tilelink-tapeout-bsv
-  display_name: TileLink TL-UL bindings for the neutral register contract
-  summary: Binds a zero-wait or stalling register target to TileLink Uncached Lightweight slave pins.
+  display_name: TileLink TL-UL and TL-UH bindings for the neutral contracts
+  summary: Binds zero-wait, stalling, burst, and atomic MemIf targets to TileLink TL-UL and TL-UH slave pins.
   category: infrastructure
   maturity: simulated
 deps:
@@ -30,7 +30,7 @@ area:
     freq_mhz: 100
     measured: '2026-09-16'
     toolchain: bsc 2026.01 · yosys 0.68+195 · ecc 0.1.0a11
-    gen_digest: sha256:8d5502aa6717d7ce
+    gen_digest: sha256:09a16ec0335f893e
 params:
   aw:
     type: choice
