@@ -1,0 +1,83 @@
+package TlCodec(
+  permN,
+  permB,
+  permT,
+  tlcNextPerm,
+  tlcGrantOp,
+  mubi4True,
+  mubi4False,
+  mubi4IsTrue,
+  otSecdedEnc32,
+  otSecdedSyndrome32,
+  otSecdedCheck32
+) where
+
+permN :: Bit 2
+permN = 0
+
+permB :: Bit 2
+permB = 1
+
+permT :: Bit 2
+permT = 2
+
+tlcNextPerm :: Bit 3 -> Bit 2 -> Bit 2
+tlcNextPerm param _ =
+  if param == 0 then permT
+  else if param == 1 then permB
+  else permN
+
+tlcGrantOp :: Bit 3 -> Bit 3
+tlcGrantOp aop = if aop == 6 then 5 else 4
+
+mubi4True :: Bit 4
+mubi4True = 0x6
+
+mubi4False :: Bit 4
+mubi4False = 0x9
+
+mubi4IsTrue :: Bit 4 -> Bool
+mubi4IsTrue v = v == mubi4True
+
+secdedM0 :: Bit 32
+secdedM0 = 0x44B12CB7
+secdedM1 :: Bit 32
+secdedM1 = 0x8952555B
+secdedM2 :: Bit 32
+secdedM2 = 0x12649A6D
+secdedM3 :: Bit 32
+secdedM3 = 0x2388E38E
+secdedM4 :: Bit 32
+secdedM4 = 0x3C0F03F0
+secdedM5 :: Bit 32
+secdedM5 = 0xC00FFC00
+secdedM6 :: Bit 32
+secdedM6 = 0xFFF00000
+
+otSecdedSyndrome32 :: Bit 39 -> Bit 7
+otSecdedSyndrome32 word =
+  let d :: Bit 32 = word[31:0]
+      ecc :: Bit 7 = word[38:32]
+      p0 :: Bit 1 = reduceXor (d & secdedM0)
+      p1 :: Bit 1 = reduceXor (d & secdedM1)
+      p2 :: Bit 1 = reduceXor (d & secdedM2)
+      p3 :: Bit 1 = reduceXor (d & secdedM3)
+      p4 :: Bit 1 = reduceXor (d & secdedM4)
+      p5 :: Bit 1 = reduceXor (d & secdedM5)
+      p6 :: Bit 1 = reduceXor (d & secdedM6)
+      calc :: Bit 7 = p6 ++ p5 ++ p4 ++ p3 ++ p2 ++ p1 ++ p0
+  in calc ^ ecc
+
+otSecdedEnc32 :: Bit 32 -> Bit 39
+otSecdedEnc32 d =
+  let p0 :: Bit 1 = reduceXor (d & secdedM0)
+      p1 :: Bit 1 = reduceXor (d & secdedM1)
+      p2 :: Bit 1 = reduceXor (d & secdedM2)
+      p3 :: Bit 1 = reduceXor (d & secdedM3)
+      p4 :: Bit 1 = reduceXor (d & secdedM4)
+      p5 :: Bit 1 = reduceXor (d & secdedM5)
+      p6 :: Bit 1 = reduceXor (d & secdedM6)
+  in p6 ++ p5 ++ p4 ++ p3 ++ p2 ++ p1 ++ p0 ++ d
+
+otSecdedCheck32 :: Bit 39 -> Bool
+otSecdedCheck32 word = otSecdedSyndrome32 word == 0

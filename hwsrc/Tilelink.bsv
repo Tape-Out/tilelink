@@ -338,4 +338,150 @@ instance Bus#(TlulSlavePins#(aw, dw, sw), aw, dw)
   function Module#(RegTarget#(aw, dw)) adopt(TlulSlavePins#(aw, dw, sw) p) = mkTlulAdopt(p);
 endinstance
 
+
+// Flat 32-bit BVI blackbox TL-UL manager/target adapters.
+interface TlulMgrPins;
+  (* always_ready *) method Bit#(1)  a_valid;
+  (* always_ready *) method Bit#(3)  a_opcode;
+  (* always_ready *) method Bit#(3)  a_param;
+  (* always_ready *) method Bit#(2)  a_size;
+  (* always_ready *) method Bit#(4)  a_source;
+  (* always_ready *) method Bit#(32) a_address;
+  (* always_ready *) method Bit#(4)  a_mask;
+  (* always_ready *) method Bit#(32) a_data;
+  (* always_ready *) method Bit#(1)  a_corrupt;
+  (* always_ready, always_enabled *) method Action a_ready(Bit#(1) v);
+  (* always_ready, always_enabled *) method Action d_valid(Bit#(1) v);
+  (* always_ready, always_enabled *) method Action d_opcode(Bit#(3) v);
+  (* always_ready, always_enabled *) method Action d_param(Bit#(2) v);
+  (* always_ready, always_enabled *) method Action d_size(Bit#(2) v);
+  (* always_ready, always_enabled *) method Action d_source(Bit#(4) v);
+  (* always_ready, always_enabled *) method Action d_sink(Bit#(1) v);
+  (* always_ready, always_enabled *) method Action d_denied(Bit#(1) v);
+  (* always_ready, always_enabled *) method Action d_data(Bit#(32) v);
+  (* always_ready, always_enabled *) method Action d_corrupt(Bit#(1) v);
+  (* always_ready *) method Bit#(1)  d_ready;
+endinterface
+
+module mkTlulMgr#(TlulMgrPins p)(RegManager#(32, 32));
+  Reg#(Bool)            busy  <- mkReg(False);
+  Reg#(Bool)            fin   <- mkReg(False);
+  Reg#(RegReq#(32, 32)) held  <- mkReg(unpack(0));
+  Reg#(RegRsp#(32))     rspR  <- mkReg(unpack(0));
+  Reg#(Bit#(2))         szR   <- mkReg(2);
+  Reg#(Bit#(4))         srcR  <- mkReg(0);
+  Wire#(Bool)           rspV  <- mkDWire(False);
+  Wire#(RegRsp#(32))    rspX  <- mkDWire(unpack(0));
+
+  rule step;
+    Bool nbusy = busy;
+    Bool nfin  = fin && (p.d_ready == 0);
+    RegReq#(32, 32) nh = held;
+    RegRsp#(32) nrx = rspR;
+    Bit#(2) nsz = szR;
+    Bit#(4) nsr = srcR;
+    if (busy) begin
+      if (rspV) begin nbusy = False; nfin = True; nrx = rspX; end
+    end else if (!nfin && p.a_valid == 1) begin
+      nbusy = True;
+      nsz   = p.a_size;
+      nsr   = p.a_source;
+      nh    = RegReq { addr: p.a_address, write: p.a_opcode != opGet, wdata: p.a_data, wstrb: p.a_mask };
+    end
+    p.a_ready(pack(!busy && !fin));
+    p.d_valid(pack(fin));
+    p.d_opcode(held.write ? opAck : opAckData);
+    p.d_param(0);
+    p.d_size(szR);
+    p.d_source(srcR);
+    p.d_sink(0);
+    p.d_denied(pack(rspR.err));
+    p.d_data(rspR.rdata);
+    p.d_corrupt(pack(rspR.err && !held.write));
+    busy <= nbusy; fin <= nfin; held <= nh; rspR <= nrx; szR <= nsz; srcR <= nsr;
+  endrule
+
+  method Bool            valid = busy;
+  method RegReq#(32, 32) req   = held;
+  method Action ready(Bool r); noAction; endmethod
+  method Action resp(Bool v, RegRsp#(32) x);
+    rspV <= v; rspX <= x;
+  endmethod
+endmodule
+
+interface TlulTgtPins;
+  (* always_ready, always_enabled *) method Action a_valid(Bit#(1) v);
+  (* always_ready, always_enabled *) method Action a_opcode(Bit#(3) v);
+  (* always_ready, always_enabled *) method Action a_param(Bit#(3) v);
+  (* always_ready, always_enabled *) method Action a_size(Bit#(2) v);
+  (* always_ready, always_enabled *) method Action a_source(Bit#(4) v);
+  (* always_ready, always_enabled *) method Action a_address(Bit#(32) v);
+  (* always_ready, always_enabled *) method Action a_mask(Bit#(4) v);
+  (* always_ready, always_enabled *) method Action a_data(Bit#(32) v);
+  (* always_ready, always_enabled *) method Action a_corrupt(Bit#(1) v);
+  (* always_ready *) method Bit#(1)  a_ready;
+  (* always_ready *) method Bit#(1)  d_valid;
+  (* always_ready *) method Bit#(3)  d_opcode;
+  (* always_ready *) method Bit#(2)  d_param;
+  (* always_ready *) method Bit#(2)  d_size;
+  (* always_ready *) method Bit#(4)  d_source;
+  (* always_ready *) method Bit#(1)  d_sink;
+  (* always_ready *) method Bit#(1)  d_denied;
+  (* always_ready *) method Bit#(32) d_data;
+  (* always_ready *) method Bit#(1)  d_corrupt;
+  (* always_ready, always_enabled *) method Action d_ready(Bit#(1) v);
+endinterface
+
+module mkTlulTgtAdopt#(TlulTgtPins p)(RegTarget#(32, 32));
+  Reg#(UInt#(2))         st    <- mkReg(0);
+  Reg#(RegReq#(32, 32))  held  <- mkReg(unpack(0));
+  Reg#(Bool)             ansV  <- mkReg(False);
+  Reg#(RegRsp#(32))      ansX  <- mkReg(unpack(0));
+  Wire#(Bool)            takeV <- mkDWire(False);
+  Wire#(RegReq#(32, 32)) takeR <- mkDWire(unpack(0));
+
+  Bit#(3) op = !held.write ? opGet : (held.wstrb == 4'hF ? opPutFull : opPutPartial);
+
+  rule send;
+    p.a_valid(pack(st == 1));
+    p.a_opcode(op);
+    p.a_param(0);
+    p.a_size(2);
+    p.a_source(0);
+    p.a_address(held.addr & ~32'h3);
+    p.a_mask(held.write ? held.wstrb : 4'hF);
+    p.a_data(held.write ? held.wdata : 0);
+    p.a_corrupt(0);
+    p.d_ready(1);
+  endrule
+
+  rule take;
+    UInt#(2)        nst = st;
+    Bool            nan = False;
+    RegRsp#(32)     nax = ansX;
+    RegReq#(32, 32) nhd = held;
+    Bool aHs = st == 1 && p.a_ready == 1;
+    if (st == 0) begin
+      if (takeV) begin nhd = takeR; nst = 1; end
+    end else if ((aHs || st == 2) && p.d_valid == 1) begin
+      Bit#(3) want = ackOf(op);
+      Bool bad = p.d_denied == 1 || p.d_opcode != want || (want == opAckData && p.d_corrupt == 1);
+      nst = 0; nan = True;
+      nax = RegRsp { rdata: want == opAckData ? p.d_data : 0, err: bad };
+    end else if (aHs) begin
+      nst = 2;
+    end
+    st <= nst; held <= nhd; ansV <= nan; ansX <= nax;
+  endrule
+
+  method Action req(Bool valid, RegReq#(32, 32) r);
+    if (valid && st == 0 && !ansV) begin
+      takeV <= True; takeR <= r;
+    end
+  endmethod
+  method Bool        ready    = st == 0 && !ansV;
+  method Bool        rspValid = ansV;
+  method RegRsp#(32) rsp      = ansX;
+endmodule
+
 endpackage

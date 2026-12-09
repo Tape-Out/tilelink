@@ -2,7 +2,9 @@ name: tilelink
 version: 0.1.0
 spec: '0.3'
 kind: library
-lang: bsv
+lang:
+- bsv
+- bh
 identity:
   slug: tilelink-tapeout-bsv
   display_name: TileLink TL-UL and TL-UH bindings for the neutral contracts
@@ -28,9 +30,9 @@ area:
     tool: ecc
     pdk: ics55
     freq_mhz: 100
-    measured: '2026-09-16'
-    toolchain: bsc 2026.01 · yosys 0.68+195 · ecc 0.1.0a11
-    gen_digest: sha256:09a16ec0335f893e
+    measured: '2026-12-09'
+    toolchain: bsc 2026.01 · ecc 0.1.0a12
+    gen_digest: sha256:2dce6431fb1b7e14
 params:
   aw:
     type: choice
