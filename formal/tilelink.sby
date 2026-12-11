@@ -1,0 +1,15 @@
+[options]
+mode bmc
+depth 6
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal mkTlulFormalTop.v
+read -formal -sv tilelink_props.sv
+prep -top tilelink_props
+
+[files]
+build/mkTlulFormalTop.v
+tilelink_props.sv

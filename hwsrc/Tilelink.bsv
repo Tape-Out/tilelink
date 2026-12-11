@@ -140,7 +140,7 @@ module mkTlulBindT#(RegTarget#(aw, dw) t)(TlulSlavePins#(aw, dw, sw));
 
   Bool aRdy = !isValid(held) && !dV;
 
-  // 发与收分两条规则，道理同 hwcore 的 mkPipe
+  // 发与收分两条规则，道理同 xrabi 的 mkPipe
   rule send;
     Maybe#(RegReq#(aw, dw)) q = tagged Invalid;
     if (held matches tagged Valid .a) q = accessOf(a);
